@@ -1,0 +1,17 @@
+{
+  "name": "电力系统分析 · 题库",
+  "short_name": "电分题库",
+  "description": "电力系统分析 2026秋 同步训练、课堂测试与习题课离线刷题本",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f3ee",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

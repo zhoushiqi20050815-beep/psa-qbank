@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>可视化交互实验台 · 电力系统分析</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("psa_qbank_theme_v1");
+        if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="css/lab.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="index.html" class="brand" aria-label="返回题库工作室">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-title">可视化交互实验台</span>
+        <span class="brand-sub">PSA LAB · 2026</span>
+      </span>
+    </a>
+
+    <nav class="lab-tabs" role="tablist" aria-label="切换仿真实验">
+      <button class="lab-tab active" data-lab="eac" role="tab" aria-selected="true" type="button">
+        <span class="tab-num">01</span>
+        <span class="tab-label">等面积定则</span>
+      </button>
+      <button class="lab-tab" data-lab="sym" role="tab" aria-selected="false" type="button">
+        <span class="tab-num">02</span>
+        <span class="tab-label">对称分量法</span>
+      </button>
+      <button class="lab-tab" data-lab="ferranti" role="tab" aria-selected="false" type="button">
+        <span class="tab-num">03</span>
+        <span class="tab-label">费兰梯效应</span>
+      </button>
+      <button class="lab-tab" data-lab="agf" role="tab" aria-selected="false" type="button">
+        <span class="tab-num">04</span>
+        <span class="tab-label">两区域调频</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <a href="index.html" class="back-link" title="返回题库工作室">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span class="back-link-label">返回题库工作室</span>
+      </a>
+      <button id="btnTheme" class="icon-btn" type="button" aria-label="切换浅色或深色主题" title="切换主题">
+        <svg id="iconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <svg id="iconMoon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.7 6.7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="lab-shell">
+    <!-- ==================== LAB 1: 等面积定则与暂态稳定 ==================== -->
+    <section id="panel-eac" class="lab-panel" role="tabpanel" aria-label="等面积定则与暂态稳定仿真">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">LAB 01 · 第 9 章 · 暂态稳定性</div>
+          <h1 class="panel-title">等面积定则与暂态稳定仿真</h1>
+          <p class="panel-desc">调节机械功率、故障/切除后功角特性系数及故障切除角，实时求解极限切除角 <var class="math-var">δ</var><sub>cm</sub> 与最大摇摆角 <var class="math-var">δ</var><sub>max</sub>。</p>
+        </div>
+        <div class="formula-pill">
+          <var class="math-var">S</var><sub>a</sub> = ∫(<var class="math-var">P</var><sub>T</sub> − <var class="math-var">P</var><sub>II</sub>)d<var class="math-var">δ</var> &nbsp;≶&nbsp; <var class="math-var">S</var><sub>d,max</sub> = ∫(<var class="math-var">P</var><sub>III</sub> − <var class="math-var">P</var><sub>T</sub>)d<var class="math-var">δ</var>
+        </div>
+      </div>
+
+      <div class="bento-grid">
+        <aside class="control-card">
+          <div class="card-section">
+            <div class="section-label">典型工况预设</div>
+            <div class="preset-grid" id="eacPresets">
+              <button class="preset-btn active" type="button" data-eac-preset="threePhase">三相金属性短路</button>
+              <button class="preset-btn" type="button" data-eac-preset="twoPhaseGround">两相接地短路</button>
+              <button class="preset-btn" type="button" data-eac-preset="critical">临界稳定 (δcm)</button>
+              <button class="preset-btn" type="button" data-eac-preset="unstable">典型失稳</button>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="section-label">模型参数</div>
+
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="eacPt">机械功率 <var class="math-var">P</var><sub>T</sub></label>
+                <span class="val-pill" id="eacPtVal">0.80 pu</span>
+              </div>
+              <input id="eacPt" type="range" min="0.20" max="1.20" step="0.01" value="0.80">
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="eacPmax">正常功角极限 <var class="math-var">P</var><sub>Imax</sub></label>
+                <span class="val-pill" id="eacPmaxVal">1.80 pu</span>
+              </div>
+              <input id="eacPmax" type="range" min="1.00" max="2.50" step="0.05" value="1.80">
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="eacKf">故障期系数 <var class="math-var">k</var><sub>f</sub> (<var class="math-var">P</var><sub>II</sub>=<var class="math-var">k</var><sub>f</sub><var class="math-var">P</var><sub>I</sub>)</label>
+                <span class="val-pill" id="eacKfVal">0.00</span>
+              </div>
+              <input id="eacKf" type="range" min="0.00" max="0.80" step="0.02" value="0.00">
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="eacKp">切除后系数 <var class="math-var">k</var><sub>p</sub> (<var class="math-var">P</var><sub>III</sub>=<var class="math-var">k</var><sub>p</sub><var class="math-var">P</var><sub>I</sub>)</label>
+                <span class="val-pill" id="eacKpVal">0.75</span>
+              </div>
+              <input id="eacKp" type="range" min="0.40" max="1.00" step="0.02" value="0.75">
+            </div>
+
+            <div class="slider-item highlight">
+              <div class="slider-head">
+                <label for="eacDc">故障切除角 <var class="math-var">δ</var><sub>c</sub></label>
+                <span class="val-pill accent" id="eacDcVal">55.0°</span>
+              </div>
+              <input id="eacDc" type="range" min="10" max="150" step="0.1" value="55.0">
+              <div class="slider-ticks"><span>10°</span><span>80°</span><span>150°</span></div>
+            </div>
+          </div>
+
+          <div class="card-section action-row">
+            <button id="eacBtnSetCrit" class="action-btn secondary" type="button">设为 δcm</button>
+            <button id="eacBtnAnimate" class="action-btn primary" type="button">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              <span id="eacAnimLabel">播放摇摆轨迹</span>
+            </button>
+          </div>
+        </aside>
+
+        <div class="stage-col">
+          <div class="canvas-card">
+            <div class="canvas-head">
+              <div class="legend-row">
+                <span class="legend-item"><i class="swatch line-p1"></i>正常 P<sub>I</sub></span>
+                <span class="legend-item"><i class="swatch line-p2"></i>故障 P<sub>II</sub></span>
+                <span class="legend-item"><i class="swatch line-p3"></i>切除后 P<sub>III</sub></span>
+                <span class="legend-item"><i class="swatch area-sa"></i>加速面积 S<sub>a</sub></span>
+                <span class="legend-item"><i class="swatch area-sd"></i>减速面积 S<sub>d</sub></span>
+                <span class="legend-item"><i class="swatch area-margin"></i>裕度面积</span>
+              </div>
+              <span id="eacStatusBadge" class="status-badge ok">暂态稳定</span>
+            </div>
+            <div class="canvas-wrap tall">
+              <canvas id="canvasEac" aria-label="等面积定则 P-δ 功角特性曲线图"></canvas>
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-4">
+            <div class="kpi-card">
+              <span class="kpi-label">初始功角 δ<sub>0</sub></span>
+              <span class="kpi-value" id="eacOutD0">—</span>
+              <span class="kpi-sub" id="eacOutDs">切除后平衡角 δ<sub>s</sub> = —</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">极限切除角 δ<sub>cm</sub></span>
+              <span class="kpi-value sapphire" id="eacOutDcm">—</span>
+              <span class="kpi-sub" id="eacOutDu">失步临界角 δ<sub>u</sub> = —</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">最大摇摆角 δ<sub>max</sub></span>
+              <span class="kpi-value" id="eacOutDmax">—</span>
+              <span class="kpi-sub" id="eacOutAngleGap">切除裕度 = —</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">加速 / 最大减速面积</span>
+              <span class="kpi-value" id="eacOutAreas">—</span>
+              <span class="kpi-sub" id="eacOutMargin">ΔS = —</span>
+            </div>
+          </div>
+
+          <div class="note-card" id="eacNote"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LAB 2: 对称分量法与相量合成 ==================== -->
+    <section id="panel-sym" class="lab-panel hidden" role="tabpanel" aria-label="对称分量法与相量合成实验室">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">LAB 02 · 第 8 章 · 不对称故障分析</div>
+          <h1 class="panel-title">对称分量法与相量合成实验室</h1>
+          <p class="panel-desc">基于旋转算子 <var class="math-var">α</var> = e<sup>j120°</sup> 的精确复数变换，实时分解任意不对称三相相量为正序、负序、零序分量并校验 KCL 和。</p>
+        </div>
+        <div class="formula-pill">
+          [<var class="math-var">F</var><sub>1</sub>, <var class="math-var">F</var><sub>2</sub>, <var class="math-var">F</var><sub>0</sub>]<sup>T</sup> = ⅓ <strong>T</strong> · [<var class="math-var">F</var><sub>a</sub>, <var class="math-var">F</var><sub>b</sub>, <var class="math-var">F</var><sub>c</sub>]<sup>T</sup>
+        </div>
+      </div>
+
+      <div class="bento-grid">
+        <aside class="control-card">
+          <div class="card-section">
+            <div class="section-label">故障与运行预设</div>
+            <div class="preset-grid" id="symPresets">
+              <button class="preset-btn active" type="button" data-sym-preset="balanced">正常三相对称</button>
+              <button class="preset-btn" type="button" data-sym-preset="slgA">A相单相接地电流</button>
+              <button class="preset-btn" type="button" data-sym-preset="llBC">BC两相短路电流</button>
+              <button class="preset-btn" type="button" data-sym-preset="openA">A相断线 (B/C不变)</button>
+              <button class="preset-btn full" type="button" data-sym-preset="custom">自定义不对称</button>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="phase-group phase-a">
+              <div class="phase-title"><i class="phase-dot a"></i>A 相相量 <var class="math-var">Ḟ</var><sub>a</sub></div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="symMagA">幅值</label><span class="val-pill" id="symMagAVal">1.00</span></div>
+                <input id="symMagA" type="range" min="0" max="2.50" step="0.01" value="1.00">
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="symAngA">相角</label><span class="val-pill" id="symAngAVal">0°</span></div>
+                <input id="symAngA" type="range" min="-180" max="180" step="1" value="0">
+              </div>
+            </div>
+
+            <div class="phase-group phase-b">
+              <div class="phase-title"><i class="phase-dot b"></i>B 相相量 <var class="math-var">Ḟ</var><sub>b</sub></div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="symMagB">幅值</label><span class="val-pill" id="symMagBVal">1.00</span></div>
+                <input id="symMagB" type="range" min="0" max="2.50" step="0.01" value="1.00">
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="symAngB">相角</label><span class="val-pill" id="symAngBVal">-120°</span></div>
+                <input id="symAngB" type="range" min="-180" max="180" step="1" value="-120">
+              </div>
+            </div>
+
+            <div class="phase-group phase-c">
+              <div class="phase-title"><i class="phase-dot c"></i>C 相相量 <var class="math-var">Ḟ</var><sub>c</sub></div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="symMagC">幅值</label><span class="val-pill" id="symMagCVal">1.00</span></div>
+                <input id="symMagC" type="range" min="0" max="2.50" step="0.01" value="1.00">
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="symAngC">相角</label><span class="val-pill" id="symAngCVal">120°</span></div>
+                <input id="symAngC" type="range" min="-180" max="180" step="1" value="120">
+              </div>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <label class="toggle-row">
+              <input id="symUnifiedScale" type="checkbox" checked>
+              <span>四图统一比例尺（便于比较幅值占比）</span>
+            </label>
+          </div>
+        </aside>
+
+        <div class="stage-col">
+          <div class="canvas-card">
+            <div class="canvas-head">
+              <div class="legend-row">
+                <span class="legend-item"><i class="swatch phase-a-sw"></i>A 相 (Amber)</span>
+                <span class="legend-item"><i class="swatch phase-b-sw"></i>B 相 (Emerald)</span>
+                <span class="legend-item"><i class="swatch phase-c-sw"></i>C 相 (Rose)</span>
+              </div>
+              <span id="symUnbalanceBadge" class="status-badge ok">三相对称</span>
+            </div>
+            <div class="canvas-wrap sym-wrap">
+              <canvas id="canvasSym" aria-label="原始三相及正序负序零序相量图"></canvas>
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-4">
+            <div class="kpi-card">
+              <span class="kpi-label">正序幅值 |Ḟ<sub>1</sub>|</span>
+              <span class="kpi-value sapphire" id="symOutF1">—</span>
+              <span class="kpi-sub" id="symOutF1Ang">相角 —</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">负序幅值 |Ḟ<sub>2</sub>|</span>
+              <span class="kpi-value amber" id="symOutF2">—</span>
+              <span class="kpi-sub" id="symOutF2Ratio">不平衡度 |F₂|/|F₁| = —</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">零序幅值 |Ḟ<sub>0</sub>|</span>
+              <span class="kpi-value rose" id="symOutF0">—</span>
+              <span class="kpi-sub" id="symOutF0Ratio">零序比 |F₀|/|F₁| = —</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">KCL 和校验 |ΣḞ − 3Ḟ<sub>0</sub>|</span>
+              <span class="kpi-value emerald" id="symOutKclErr">—</span>
+              <span class="kpi-sub" id="symOutSum">ΣḞ = —</span>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-head">
+              <span class="section-label">对称分量数值表（以 A 相分量作参考）</span>
+              <span class="table-meta" id="symPresetMeta">正常三相对称运行</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>分量</th>
+                    <th>A 相极坐标</th>
+                    <th>直角坐标 (Re + jIm)</th>
+                    <th>B 相极坐标</th>
+                    <th>C 相极坐标</th>
+                  </tr>
+                </thead>
+                <tbody id="symTableBody"></tbody>
+              </table>
+            </div>
+            <div class="kcl-strip" id="symKclStrip"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LAB 3: 长线路费兰梯效应与无功补偿 ==================== -->
+    <section id="panel-ferranti" class="lab-panel hidden" role="tabpanel" aria-label="长线路费兰梯效应与无功补偿仿真">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">LAB 03 · 第 2 / 6 章 · 分布式参数与无功平衡</div>
+          <h1 class="panel-title">长线路费兰梯效应与无功补偿仿真</h1>
+          <p class="panel-desc">采用精确双曲函数分布参数 ABCD 方程，绘制沿线电压分布 <var class="math-var">U</var>(<var class="math-var">x</var>)/<var class="math-var">U</var><sub>1</sub>，量化末端过电压与高抗补偿需求。</p>
+        </div>
+        <div class="formula-pill">
+          <var class="math-var">U̇</var>(<var class="math-var">x</var>) = cosh(<var class="math-var">γx</var>)<var class="math-var">U̇</var><sub>2</sub> + <var class="math-var">Z</var><sub>c</sub>sinh(<var class="math-var">γx</var>)<var class="math-var">İ</var><sub>2</sub>
+        </div>
+      </div>
+
+      <div class="bento-grid">
+        <aside class="control-card">
+          <div class="card-section">
+            <div class="section-label">电压等级</div>
+            <div class="segmented" id="ferVoltSeg" role="group" aria-label="选择电压等级">
+              <button class="seg-btn" type="button" data-volt="220">220 kV</button>
+              <button class="seg-btn active" type="button" data-volt="500">500 kV</button>
+              <button class="seg-btn" type="button" data-volt="1000">1000 kV</button>
+            </div>
+            <div class="line-spec-box" id="ferLineSpec"></div>
+          </div>
+
+          <div class="card-section">
+            <div class="section-label">快速场景</div>
+            <div class="preset-grid" id="ferPresets">
+              <button class="preset-btn active" type="button" data-fer-preset="noload500">500kV·500km空载</button>
+              <button class="preset-btn" type="button" data-fer-preset="comp500">500kV·100%高抗</button>
+              <button class="preset-btn" type="button" data-fer-preset="sil1000">1000kV自然功率</button>
+              <button class="preset-btn" type="button" data-fer-preset="heavy220">220kV重载压降</button>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="section-label">运行参数</div>
+
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="ferLen">线路长度 <var class="math-var">l</var></label>
+                <span class="val-pill" id="ferLenVal">500 km</span>
+              </div>
+              <input id="ferLen" type="range" min="50" max="1000" step="10" value="500">
+              <div class="slider-ticks"><span>50</span><span>500</span><span>1000 km</span></div>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-head">
+                <label for="ferLoad">末端负荷占比 (<var class="math-var">P</var><sub>2</sub> / <var class="math-var">P</var><sub>N</sub>, cosφ=1)</label>
+                <span class="val-pill" id="ferLoadVal">0.00 P<sub>N</sub></span>
+              </div>
+              <input id="ferLoad" type="range" min="0" max="1.50" step="0.05" value="0.00">
+              <div class="slider-ticks"><span>空载 0</span><span>SIL 1.0</span><span>1.5 P<sub>N</sub></span></div>
+            </div>
+
+            <div class="slider-item highlight">
+              <div class="slider-head">
+                <label for="ferComp">末端并联电抗器补偿度 <var class="math-var">k</var><sub>L</sub></label>
+                <span class="val-pill accent" id="ferCompVal">0%</span>
+              </div>
+              <input id="ferComp" type="range" min="0" max="100" step="5" value="0">
+              <div class="slider-ticks"><span>0%</span><span>50%</span><span>100% (Q<sub>c</sub>/2)</span></div>
+            </div>
+          </div>
+        </aside>
+
+        <div class="stage-col">
+          <div class="canvas-card">
+            <div class="canvas-head">
+              <div class="legend-row">
+                <span class="legend-item"><i class="swatch line-p1"></i>当前沿线电压 U(x)/U₁</span>
+                <span class="legend-item"><i class="swatch line-ref"></i>无补偿空载基准</span>
+                <span class="legend-item"><i class="swatch line-warn"></i>1.05 pu 警戒</span>
+                <span class="legend-item"><i class="swatch area-sa"></i>≥1.10 pu 过电压危险区</span>
+              </div>
+              <span id="ferStatusBadge" class="status-badge err">显著费兰梯效应</span>
+            </div>
+            <div class="canvas-wrap tall">
+              <canvas id="canvasFer" aria-label="长线路沿线电压分布曲线"></canvas>
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-4">
+            <div class="kpi-card">
+              <span class="kpi-label">末端电压 U<sub>2</sub> / U<sub>1</sub></span>
+              <span class="kpi-value" id="ferOutU2">—</span>
+              <span class="kpi-sub" id="ferOutU2kV">—</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">末端电压升高 ΔU</span>
+              <span class="kpi-value" id="ferOutRise">—</span>
+              <span class="kpi-sub" id="ferOutTheta">电角度 βl = —</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">自然功率 P<sub>N</sub></span>
+              <span class="kpi-value sapphire" id="ferOutPN">—</span>
+              <span class="kpi-sub" id="ferOutP2">当前负荷 = —</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">电抗器补偿无功 Q<sub>L</sub></span>
+              <span class="kpi-value amber" id="ferOutQL">—</span>
+              <span class="kpi-sub" id="ferOutQLReq">压回 1.00 pu 需 —</span>
+            </div>
+          </div>
+
+          <div class="note-card" id="ferNote"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LAB 4: 两区域互联系统一次/二次调频 ==================== -->
+    <section id="panel-agf" class="lab-panel hidden" role="tabpanel" aria-label="两区域互联系统一次与二次调频动态演示">
+      <div class="panel-header">
+        <div>
+          <div class="eyebrow">LAB 04 · 第 5 章 · BG-029 经典大题联动</div>
+          <h1 class="panel-title">两区域互联系统一次 / 二次调频动态演示</h1>
+          <p class="panel-desc">约定联络线交换功率 <var class="math-var">ΔP</var><sub>AB</sub> 由 <strong>A 流向 B 为正</strong>。联动静态 <var class="math-var">f</var>-<var class="math-var">P</var> 交叉特性与动态潮流粒子流示意图。</p>
+        </div>
+        <div class="formula-pill">
+          <var class="math-var">Δf</var> = −(<var class="math-var">ΔP</var><sub>A</sub><sup>net</sup>+<var class="math-var">ΔP</var><sub>B</sub><sup>net</sup>)/(<var class="math-var">K</var><sub>A</sub>+<var class="math-var">K</var><sub>B</sub>)
+        </div>
+      </div>
+
+      <div class="bento-grid">
+        <aside class="control-card">
+          <div class="card-section">
+            <div class="section-label">BG-029 五组标准工况</div>
+            <div class="preset-grid col-1" id="agfPresets">
+              <button class="preset-btn active" type="button" data-agf-preset="base">基本工况：均参加一次调频</button>
+              <button class="preset-btn" type="button" data-agf-preset="case1">工况 1：仅 A 参加一次调频</button>
+              <button class="preset-btn" type="button" data-agf-preset="case2">工况 2：A、B 均不参加一次调频</button>
+              <button class="preset-btn" type="button" data-agf-preset="case3">工况 3：均一次 + A 二次增发 50 MW</button>
+              <button class="preset-btn" type="button" data-agf-preset="case4">工况 4：A 半机组 + B 二次增发 40 MW</button>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="section-label">区域 A 参数（琥珀）</div>
+            <div class="slider-pair">
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="agfKga"><var class="math-var">K</var><sub>GA</sub></label><span class="val-pill" id="agfKgaVal">800</span></div>
+                <input id="agfKga" type="range" min="0" max="1500" step="10" value="800">
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="agfKda"><var class="math-var">K</var><sub>DA</sub></label><span class="val-pill" id="agfKdaVal">50</span></div>
+                <input id="agfKda" type="range" min="10" max="200" step="5" value="50">
+              </div>
+            </div>
+            <div class="slider-pair">
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="agfPda"><var class="math-var">ΔP</var><sub>DA</sub></label><span class="val-pill" id="agfPdaVal">100</span></div>
+                <input id="agfPda" type="range" min="-100" max="250" step="5" value="100">
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="agfG0a"><var class="math-var">ΔP</var><sub>G0A</sub></label><span class="val-pill" id="agfG0aVal">0</span></div>
+                <input id="agfG0a" type="range" min="-100" max="200" step="5" value="0">
+              </div>
+            </div>
+          </div>
+
+          <div class="card-section">
+            <div class="section-label">区域 B 参数（翠绿）</div>
+            <div class="slider-pair">
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="agfKgb"><var class="math-var">K</var><sub>GB</sub></label><span class="val-pill" id="agfKgbVal">700</span></div>
+                <input id="agfKgb" type="range" min="0" max="1500" step="10" value="700">
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="agfKdb"><var class="math-var">K</var><sub>DB</sub></label><span class="val-pill" id="agfKdbVal">40</span></div>
+                <input id="agfKdb" type="range" min="10" max="200" step="5" value="40">
+              </div>
+            </div>
+            <div class="slider-pair">
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="agfPdb"><var class="math-var">ΔP</var><sub>DB</sub></label><span class="val-pill" id="agfPdbVal">50</span></div>
+                <input id="agfPdb" type="range" min="-100" max="250" step="5" value="50">
+              </div>
+              <div class="slider-item compact">
+                <div class="slider-head"><label for="agfG0b"><var class="math-var">ΔP</var><sub>G0B</sub></label><span class="val-pill" id="agfG0bVal">0</span></div>
+                <input id="agfG0b" type="range" min="-100" max="200" step="5" value="0">
+              </div>
+            </div>
+          </div>
+          <div class="unit-hint">单位：K<sub>G</sub>、K<sub>D</sub> 为 MW/Hz；ΔP 为 MW</div>
+        </aside>
+
+        <div class="stage-col">
+          <div class="canvas-card">
+            <div class="canvas-head">
+              <div class="legend-row">
+                <span class="legend-item"><i class="swatch phase-a-sw"></i>区域 A 特性 (−K<sub>A</sub>)</span>
+                <span class="legend-item"><i class="swatch phase-b-sw"></i>区域 B 特性 (+K<sub>B</sub>)</span>
+                <span class="legend-item"><i class="swatch line-p1"></i>稳态交叉工作点</span>
+              </div>
+              <span id="agfSupportBadge" class="status-badge amber">B → A 支援</span>
+            </div>
+            <div class="canvas-wrap agf-wrap">
+              <canvas id="canvasAgf" aria-label="两区域静态功频特性曲线及动态潮流示意图"></canvas>
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-4">
+            <div class="kpi-card">
+              <span class="kpi-label">系统频率偏差 Δf</span>
+              <span class="kpi-value" id="agfOutDf">—</span>
+              <span class="kpi-sub" id="agfOutFreq">f = — Hz</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">联络线交换 ΔP<sub>AB</sub></span>
+              <span class="kpi-value" id="agfOutPab">—</span>
+              <span class="kpi-sub" id="agfOutDir">—</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">A 区发电总变化 ΔP<sub>GA</sub></span>
+              <span class="kpi-value amber" id="agfOutDga">—</span>
+              <span class="kpi-sub" id="agfOutKa">K<sub>A</sub> = — MW/Hz</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">B 区发电总变化 ΔP<sub>GB</sub></span>
+              <span class="kpi-value emerald" id="agfOutDgb">—</span>
+              <span class="kpi-sub" id="agfOutKb">K<sub>B</sub> = — MW/Hz</span>
+            </div>
+          </div>
+
+          <div id="agfErrataBox" class="errata-box hidden"></div>
+
+          <div class="table-card">
+            <div class="table-head">
+              <span class="section-label">BG-029 五组工况精确对比表（点击行一键切换）</span>
+              <span class="table-meta">含原课件勘误核对</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table clickable">
+                <thead>
+                  <tr>
+                    <th>工况</th>
+                    <th>K<sub>A</sub> / K<sub>B</sub></th>
+                    <th>Δf (Hz)</th>
+                    <th>ΔP<sub>AB</sub> (MW)</th>
+                    <th>支援方向</th>
+                    <th>备注 / 勘误</th>
+                  </tr>
+                </thead>
+                <tbody id="agfCompareBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/lab.js"></script>
+</body>
+</html>
