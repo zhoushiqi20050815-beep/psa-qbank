@@ -46,6 +46,7 @@
       notes: {},
       meta: {},
       examHistory: [],
+      memorize: { levels: {}, submode: "mask", blind: false, shuffleOptions: true, scope: "choices", chapter: "all", roundIdx: 0 },
     };
   }
 
@@ -63,6 +64,7 @@
         notes: p.notes && typeof p.notes === "object" ? p.notes : {},
         meta: p.meta && typeof p.meta === "object" ? p.meta : {},
         examHistory: Array.isArray(p.examHistory) ? p.examHistory : [],
+        memorize: p.memorize && typeof p.memorize === "object" ? p.memorize : empty.memorize,
       };
     } catch {
       return empty;
@@ -134,6 +136,7 @@
     readingProgressBar: $("readingProgressBar"),
     dashboardView: $("dashboardView"),
     studyView: $("studyView"),
+    memorizeView: $("memorizeView"),
     examView: $("examView"),
     filterBar: $("filterBar"),
     btnToggleFilters: $("btnToggleFilters"),
@@ -353,7 +356,8 @@
       els.mobWrongBadge.classList.toggle("hidden", st.wrong === 0);
     }
 
-    const activeNav = view === "dashboard" ? "dashboard" : view === "exam" ? "exam" : mode;
+    const activeNav =
+      view === "dashboard" ? "dashboard" : view === "exam" ? "exam" : view === "memorize" ? "review" : mode;
     document.querySelectorAll(".mode-tab, .mob-tab").forEach((btn) => {
       const active = btn.getAttribute("data-nav") === activeNav;
       btn.classList.toggle("active", active);
@@ -366,7 +370,7 @@
       els.readingProgressBar.style.width = `${st.pct}%`;
     } else if (view === "study" && filteredList.length > 0) {
       els.readingProgressBar.style.width = `${((currentIndex + 1) / filteredList.length) * 100}%`;
-    } else if (view === "exam") {
+    } else if (view === "exam" || view === "memorize") {
       els.readingProgressBar.style.width = "100%";
     } else {
       els.readingProgressBar.style.width = "0%";
@@ -447,9 +451,23 @@
   function showDashboard() {
     view = "dashboard";
     els.studyView.classList.add("hidden");
+    els.memorizeView.classList.add("hidden");
     els.examView.classList.add("hidden");
     els.dashboardView.classList.remove("hidden");
     renderDashboard();
+    updateGlobalNav();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function showMemorize(opts = {}) {
+    view = "memorize";
+    els.dashboardView.classList.add("hidden");
+    els.studyView.classList.add("hidden");
+    els.examView.classList.add("hidden");
+    els.memorizeView.classList.remove("hidden");
+    if (window.MemorizeStudio && typeof window.MemorizeStudio.show === "function") {
+      window.MemorizeStudio.show(opts);
+    }
     updateGlobalNav();
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -458,6 +476,7 @@
     view = "exam";
     els.dashboardView.classList.add("hidden");
     els.studyView.classList.add("hidden");
+    els.memorizeView.classList.add("hidden");
     els.examView.classList.remove("hidden");
     if (window.ExamStudio && typeof window.ExamStudio.show === "function") {
       window.ExamStudio.show();
@@ -486,6 +505,7 @@
     els.btnShuffle.classList.toggle("active", state.shuffled);
 
     els.dashboardView.classList.add("hidden");
+    els.memorizeView.classList.add("hidden");
     els.examView.classList.add("hidden");
     els.studyView.classList.remove("hidden");
     draftMulti.clear();
@@ -765,7 +785,7 @@
       openStudy({ mode: "practice", ...resetStudyFilters, preserveId: state.lastId });
     });
     $("dashReview").addEventListener("click", () => {
-      openStudy({ mode: "review", ...resetStudyFilters });
+      showMemorize();
     });
     $("dashExamHero").addEventListener("click", showExam);
     $("scOpenExam").addEventListener("click", showExam);
@@ -2207,6 +2227,7 @@
       const target = btn.getAttribute("data-nav");
       if (target === "dashboard") showDashboard();
       else if (target === "exam") showExam();
+      else if (target === "review") showMemorize();
       else openStudy({ mode: target, preserveId: view === "study" && filteredList[currentIndex] ? filteredList[currentIndex].id : null });
     });
   });
@@ -2426,9 +2447,12 @@
             notes: p.notes && typeof p.notes === "object" ? p.notes : {},
             meta: p.meta && typeof p.meta === "object" ? p.meta : {},
             examHistory: Array.isArray(p.examHistory) ? p.examHistory : [],
+            memorize: p.memorize && typeof p.memorize === "object" ? p.memorize : { levels: {}, submode: "mask", blind: false, shuffleOptions: true, scope: "choices", chapter: "all", roundIdx: 0 },
           };
           saveState();
+          if (window.MemorizeStudio) window.MemorizeStudio.reset();
           if (view === "dashboard") renderDashboard();
+          else if (view === "memorize") window.MemorizeStudio && window.MemorizeStudio.show();
           else if (view === "exam") window.ExamStudio && window.ExamStudio.show();
           else { computeFilteredList(); renderCurrentQuestion(); }
           updateGlobalNav();
@@ -2450,6 +2474,7 @@
     draftMulti.clear();
     draftBlanks = [];
     if (view === "dashboard") renderDashboard();
+    else if (view === "memorize") { if (window.MemorizeStudio) { window.MemorizeStudio.reset(); window.MemorizeStudio.show(); } }
     else if (view === "exam") window.ExamStudio && window.ExamStudio.show();
     else { computeFilteredList(); renderCurrentQuestion(); }
     updateGlobalNav();
@@ -2505,6 +2530,12 @@
     if (view === "exam") {
       if (window.ExamStudio && typeof window.ExamStudio.handleKey === "function") {
         window.ExamStudio.handleKey(e);
+      }
+      return;
+    }
+    if (view === "memorize") {
+      if (window.MemorizeStudio && typeof window.MemorizeStudio.handleKey === "function") {
+        window.MemorizeStudio.handleKey(e);
       }
       return;
     }
@@ -2569,6 +2600,29 @@
         if (view === "dashboard") renderDashboard();
         updateGlobalNav();
       },
+    });
+  }
+
+  // Initialize MemorizeStudio
+  if (window.MemorizeStudio && typeof window.MemorizeStudio.init === "function") {
+    window.MemorizeStudio.init({
+      bank: BANK,
+      allQuestions: ALL_QUESTIONS,
+      byId: BY_ID,
+      chapters: CHAPTERS,
+      container: els.memorizeView,
+      getState: () => state,
+      saveState,
+      renderText,
+      esc,
+      isInverseQuestion,
+      cleanOptionAnalysisText,
+      recordAttemptMeta,
+      ensureMeta,
+      openLightbox,
+      updateGlobalNav,
+      showDashboard,
+      toast: showToast,
     });
   }
 
